@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マインドマップ エディタ</title>
+<style>
+  :root {
+    --navy: #2F5597;
+    --navy-dark: #1F4E78;
+    --blue: #4472C4;
+    --green: #70AD47;
+    --bg: #F5F7FA;
+    --surface: #FFFFFF;
+    --border: #CBD5E1;
+    --border-light: #E2E8F0;
+    --text: #111827;
+    --text-sub: #4B5563;
+    --shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 8px 24px rgba(15, 23, 42, 0.14);
+    --font: 'メイリオ', 'Meiryo', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font);
+    color: var(--text);
+    background: var(--bg);
+    font-size: 13px;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background: var(--navy-dark);
+    color: #fff;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    margin-right: 8px;
+    white-space: nowrap;
+  }
+  .tb-sep {
+    width: 1px;
+    height: 20px;
+    background: rgba(255,255,255,0.25);
+    margin: 0 3px;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    padding: 4px 9px;
+    border-radius: 5px;
+    font-family: var(--font);
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: background 0.12s;
+  }
+  .btn:hover { background: rgba(255,255,255,0.22); }
+  .btn:active { background: rgba(255,255,255,0.3); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--green);
+    border-color: #5C9438;
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #5F9B3B; }
+  .btn-accent {
+    background: var(--blue);
+    border-color: #365FA8;
+    font-weight: 700;
+  }
+  .btn-accent:hover { background: #365FA8; }
+  .btn-light {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-light:hover { background: #F1F5F9; }
+
+  /* Group Color Swatch Bar */
+  .group-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 6px;
+  }
+  .group-picker-label {
+    font-size: 11px;
+    opacity: 0.9;
+    margin-right: 2px;
+    white-space: nowrap;
+  }
+  .swatch-btn {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.55);
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    line-height: 1;
+    transition: transform 0.1s, border-color 0.1s, box-shadow 0.1s;
+  }
+  .swatch-btn:hover { transform: scale(1.15); border-color: #fff; }
+  .swatch-btn.active {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px rgba(255,255,255,0.45);
+    transform: scale(1.12);
+  }
+  .swatch-none {
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .tb-spacer { flex: 1; }
+  .save-status {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .save-status.unsaved {
+    background: #FEF3C7;
+    color: #92400E;
+  }
+  .save-status.saved {
+    background: rgba(112, 173, 71, 0.28);
+    color: #DCFCE7;
+  }
+  .recovery-banner {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 14px;
+    background: #FFFBEB;
+    border-bottom: 2px solid #F59E0B;
+    color: #78350F;
+    font-size: 12.5px;
+    font-weight: 700;
+    z-index: 19;
+  }
+  .recovery-banner.show { display: flex; }
+  .recovery-banner .rb-msg { flex: 1; }
+  .recovery-banner .btn-rb-save {
+    background: #D97706;
+    color: #fff;
+    border: none;
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .recovery-banner .btn-rb-save:hover { background: #B45309; }
+  .recovery-banner .btn-rb-close {
+    background: transparent;
+    color: #92400E;
+    border: 1px solid #FCD34D;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-family: var(--font);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .recovery-banner .btn-rb-close:hover { background: #FEF3C7; }
+  .zoom-label {
+    font-size: 12px;
+    min-width: 40px;
+    text-align: center;
+    opacity: 0.9;
+  }
+
+  /* Main Area */
+  .main {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* Canvas */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background-color: #F8FAFC;
+    background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+    background-size: 20px 20px;
+    cursor: grab;
+    user-select: none;
+  }
+  .canvas-wrap.panning { cursor: grabbing; }
+  .viewport {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+  }
+  svg.groups-svg,
+  svg.edges {
+    position: absolute;
+    top: 0;
+    left: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .nodes-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  /* Nodes */
+  .node {
+    position: absolute;
+    min-width: 96px;
+    max-width: 280px;
+    background: var(--surface);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: box-shadow 0.12s, border-color 0.12s;
+  }
+  .node:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.13);
+  }
+  .node.selected {
+    box-shadow: 0 0 0 3px rgba(68, 114, 196, 0.35), var(--shadow);
+    border-color: var(--blue) !important;
+    z-index: 5;
+  }
+  .node.drop-target {
+    box-shadow: 0 0 0 3px rgba(112, 173, 71, 0.65), var(--shadow);
+    border-color: var(--green) !important;
+    background: #F0FDF4;
+  }
+  .node.dragging { opacity: 0.45; }
+
+  .node.level-0 {
+    background: var(--navy);
+    color: #fff;
+    border-color: var(--navy-dark);
+    padding: 10px 18px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 10px;
+  }
+  .node.level-1 {
+    font-weight: 700;
+    font-size: 13.5px;
+    border-left-width: 5px;
+  }
+  .node.level-2 {
+    font-size: 13px;
+    border-left-width: 4px;
+  }
+  .node.level-deep {
+    font-size: 12.5px;
+    border-left-width: 3px;
+  }
+
+  .node-title {
+    line-height: 1.4;
+    word-break: break-word;
+    white-space: pre-wrap;
+    outline: none;
+  }
+  .node-input {
+    width: 100%;
+    min-width: 120px;
+    font-family: var(--font);
+    font-size: inherit;
+    font-weight: inherit;
+    color: #111827;
+    background: #FFFBEB;
+    border: 1px solid var(--blue);
+    border-radius: 4px;
+    padding: 2px 5px;
+    outline: none;
+  }
+
+  .node-add-btn {
+    position: absolute;
+    right: -11px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    border: 2px solid #fff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s, transform 0.12s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    z-index: 6;
+  }
+  .node:hover .node-add-btn,
+  .node.selected .node-add-btn { opacity: 1; }
+  .node-add-btn:hover {
+    transform: translateY(-50%) scale(1.12);
+    background: var(--navy);
+  }
+  .node-collapse-btn {
+    position: absolute;
+    right: -12px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-width: 22px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--navy);
+    color: #fff;
+    border: 2px solid #fff;
+    font-size: 10.5px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    z-index: 7;
+  }
+  .node-collapse-btn:hover { background: var(--blue); }
+
+  /* Side Copy Panel */
+  .side-panel {
+    width: 340px;
+    max-width: 42vw;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    z-index: 15;
+    box-shadow: -2px 0 8px rgba(15,23,42,0.05);
+  }
+  .side-panel.hidden { display: none; }
+  .panel-hdr {
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--navy-dark);
+    background: #F8FAFC;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .panel-section {
+    border: 1px solid var(--border-light);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #FAFBFD;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 8px;
+  }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-sub);
+  }
+  .field select {
+    font-family: var(--font);
+    font-size: 12.5px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+  }
+  .field select:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px rgba(68,114,196,0.18);
+  }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .check-row input { cursor: pointer; }
+
+  .preview-box {
+    flex: 1;
+    min-height: 160px;
+    width: 100%;
+    font-family: var(--font);
+    font-size: 12px;
+    line-height: 1.55;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: #000;
+    resize: none;
+    white-space: pre;
+    overflow: auto;
+    outline: none;
+  }
+  .preview-hint {
+    font-size: 11px;
+    color: var(--text-sub);
+    line-height: 1.5;
+  }
+
+  /* Shortcut Bar */
+  .shortcut-bar {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 11px;
+    color: var(--text-sub);
+    display: flex;
+    gap: 9px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow);
+    z-index: 10;
+    pointer-events: none;
+  }
+  kbd {
+    background: #EDF2F8;
+    border: 1px solid #CBD5E1;
+    border-radius: 3px;
+    padding: 0 4px;
+    font-family: monospace;
+    font-size: 10.5px;
+    color: var(--navy-dark);
+    font-weight: 700;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1E293B;
+    color: #fff;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 100;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 500px;
+    max-width: 92vw;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .modal-hdr {
+    background: var(--navy);
+    color: #fff;
+    padding: 12px 16px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-body textarea {
+    width: 100%;
+    height: 220px;
+    font-family: var(--font);
+    font-size: 12.5px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    resize: vertical;
+  }
+  .modal-ftr {
+    padding: 10px 16px;
+    background: #F8FAFC;
+    border-top: 1px solid var(--border-light);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="brand">マインドマップ</div>
+
+    <button class="btn" id="btnAddChild" title="子ノードを追加 (Tab)">＋ 子</button>
+    <button class="btn" id="btnAddSibling" title="兄弟ノードを追加 (Enter)">＋ 兄弟</button>
+    <button class="btn" id="btnDelete" title="選択ノードを削除 (Delete)">削除</button>
+    <button class="btn" id="btnMoveUp" title="上へ移動 (Alt+↑)">↑</button>
+    <button class="btn" id="btnMoveDown" title="下へ移動 (Alt+↓)">↓</button>
+
+    <div class="tb-sep"></div>
+    <button class="btn" id="btnUndo" title="元に戻す (Ctrl/Cmd+Z)">↶</button>
+    <button class="btn" id="btnRedo" title="やり直す (Ctrl/Cmd+Y / Shift+Z)">↷</button>
+
+    <div class="tb-sep"></div>
+    <div class="group-picker" id="groupPicker" title="選択ノード配下をグループ色で薄く塗りつぶし">
+      <span class="group-picker-label">グループ色:</span>
+      <button class="swatch-btn swatch-none" data-color="" title="グループ色なし（解除）">×</button>
+      <button class="swatch-btn" data-color="blue" style="background:#BFDBFE;" title="ブルー"></button>
+      <button class="swatch-btn" data-color="green" style="background:#BBF7D0;" title="グリーン"></button>
+      <button class="swatch-btn" data-color="yellow" style="background:#FEF08A;" title="イエロー"></button>
+      <button class="swatch-btn" data-color="orange" style="background:#FED7AA;" title="オレンジ"></button>
+      <button class="swatch-btn" data-color="pink" style="background:#FBCFE8;" title="ピンク"></button>
+      <button class="swatch-btn" data-color="purple" style="background:#E9D5FF;" title="パープル"></button>
+    </div>
+
+    <div class="tb-sep"></div>
+    <button class="btn" id="btnZoomOut" title="縮小">－</button>
+    <span class="zoom-label" id="zoomLabel">100%</span>
+    <button class="btn" id="btnZoomIn" title="拡大">＋</button>
+    <button class="btn" id="btnFit" title="全体を表示">全体</button>
+
+    <div class="tb-spacer"></div>
+
+    <button class="btn" id="btnImportText" title="箇条書きや表から取り込む">取込</button>
+    <button class="btn" id="btnSaveJson" title="JSONファイルとして保存">保存</button>
+    <button class="btn" id="btnLoadJson" title="JSONファイルを開く">開く</button>
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+    <button class="btn" id="btnReset" title="初期状態に戻す">初期化</button>
+    <span class="save-status saved" id="saveStatus">保存済み</span>
+
+    <div class="tb-sep"></div>
+    <button class="btn btn-primary" id="btnQuickCopy" title="現在の出力形式でクリップボードにコピー">📋 コピー</button>
+    <button class="btn btn-accent" id="btnTogglePanel" title="出力パネルの表示切替">出力パネル</button>
+  </div>
+
+  <!-- Unsaved Recovery Warning Banner -->
+  <div class="recovery-banner" id="recoveryBanner">
+    <span class="rb-msg" id="recoveryMsg">⚠️ 前回未保存のまま終了したデータを自動復元しました。保存忘れにご注意ください。</span>
+    <button class="btn-rb-save" id="btnBannerSave">JSONファイルに保存</button>
+    <button class="btn-rb-close" id="btnBannerClose">閉じる</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <div class="main">
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="viewport" id="viewport">
+        <svg class="groups-svg" id="groupsSvg"></svg>
+        <svg class="edges" id="edgesSvg"></svg>
+        <div class="nodes-layer" id="nodesLayer"></div>
+      </div>
+
+      <div class="shortcut-bar">
+        <span><kbd>Tab</kbd> 子追加</span>
+        <span><kbd>Enter</kbd> 兄弟</span>
+        <span><kbd>E</kbd>/<kbd>F2</kbd> 編集</span>
+        <span><kbd>Ctrl/Cmd</kbd>+<kbd>C</kbd><kbd>X</kbd><kbd>V</kbd> コピペ</span>
+        <span><kbd>Ctrl/Cmd</kbd>+<kbd>Z</kbd><kbd>Y</kbd> 戻す/進む</span>
+        <span><kbd>Del</kbd> 削除</span>
+        <span><kbd>Alt</kbd>+<kbd>↑↓</kbd> 並替</span>
+        <span><kbd>Space</kbd> 折畳</span>
+      </div>
+    </div>
+
+    <!-- Side Panel -->
+    <aside class="side-panel" id="sidePanel">
+      <div class="panel-hdr">
+        <span>📋 テキスト出力・コピー</span>
+        <span style="font-weight:400; font-size:11.5px; color:#64748B;"><span id="previewCount">0</span>行</span>
+      </div>
+      <div class="panel-body">
+        <div class="panel-section">
+          <div class="field">
+            <label for="optFormat">出力形式</label>
+            <select id="optFormat">
+              <option value="indent">階層インデント（全角スペース）</option>
+              <option value="tree">階層記号付き（└ ）</option>
+              <option value="tabCols">タブ区切り（階層ごとに列を分ける）</option>
+              <option value="path">親名結合（親 / 子）</option>
+              <option value="leafOnly">末端ノードのみ（フラット）</option>
+              <option value="leafWithParent">末端ノードのみ（[親] 子）</option>
+              <option value="markdown">Markdown 箇条書き（- ）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="optScope">対象範囲</label>
+            <select id="optScope">
+              <option value="all">マップ全体</option>
+              <option value="branch">選択中ノード配下のみ</option>
+            </select>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="optIncludeRoot">
+            ルートノードも含める
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="optSkipCollapsed">
+            折りたたんだ配下は除外する
+          </label>
+        </div>
+
+        <button class="btn btn-primary" id="btnCopyPanel" style="justify-content:center; padding:8px;">
+          📋 クリップボードにコピー
+        </button>
+
+        <div class="preview-hint">
+          コピー後、Excel・スプレッドシート・ドキュメント等へそのまま貼り付けできます。
+        </div>
+
+        <textarea class="preview-box" id="previewBox" readonly></textarea>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Text Import Modal -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal">
+    <div class="modal-hdr">
+      <span>テキストから取り込む</span>
+      <button class="btn" id="btnCloseImport" style="padding:2px 8px;">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px; color:#4B5563; line-height:1.5;">
+        インデント（タブ・スペース・全角スペース）や箇条書き（<code>- </code>）のテキストを貼り付けると階層構造に自動変換します。
+      </div>
+      <textarea id="importTextarea" placeholder="例：
+テーマ1
+　項目1-1
+　項目1-2
+テーマ2
+　項目2-1"></textarea>
+      <label class="check-row">
+        <input type="checkbox" id="optImportReplace" checked>
+        現在のルート配下を置き換える（オフにすると選択ノード配下に追加）
+      </label>
+    </div>
+    <div class="modal-ftr">
+      <button class="btn btn-light" id="btnCancelImport">キャンセル</button>
+      <button class="btn btn-accent" id="btnExecImport">取り込む</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'mindmap_editor_state_v2';
+  const BRANCH_COLORS = ['#2F5597', '#2E7D6F', '#ED7D31', '#7C5295', '#5B9BD5', '#70AD47', '#C55A11', '#44546A'];
+  const GROUP_PALETTE = {
+    blue:   { fill: '#DBEAFE', stroke: '#60A5FA' },
+    green:  { fill: '#DCFCE7', stroke: '#4ADE80' },
+    yellow: { fill: '#FEF9C3', stroke: '#FACC15' },
+    orange: { fill: '#FFEDD5', stroke: '#FB923C' },
+    pink:   { fill: '#FCE7F3', stroke: '#F472B6' },
+    purple: { fill: '#F3E8FF', stroke: '#C084FC' },
+  };
+
+  let uidCounter = 1;
+  function nextId() { return 'n_' + (uidCounter++) + '_' + Math.random().toString(36).slice(2, 6); }
+
+  function createNode(title, children = [], groupColor = '') {
+    return { id: nextId(), title, collapsed: false, groupColor, children };
+  }
+
+  function createSampleTree() {
+    return {
+      id: 'root',
+      title: 'メインテーマ',
+      collapsed: false,
+      groupColor: '',
+      children: [
+        createNode('カテゴリ1', [
+          createNode('タスク1-1'),
+          createNode('タスク1-2'),
+        ]),
+        createNode('カテゴリ2', [
+          createNode('タスク2-1'),
+          createNode('タスク2-2'),
+        ]),
+        createNode('カテゴリ3', [
+          createNode('タスク3-1'),
+        ]),
+      ]
+    };
+  }
+
+  // State
+  const initialLoaded = loadState();
+  let root = initialLoaded ? initialLoaded.tree : createSampleTree();
+  let hasUnsavedChanges = initialLoaded ? initialLoaded.dirty : false;
+  let restoredFromUnsaved = Boolean(initialLoaded && initialLoaded.dirty);
+  let restoredUpdatedAt = initialLoaded ? initialLoaded.updatedAt : null;
+  let selectedId = root.id;
+  let editingId = null;
+  let isComposing = false;
+  let undoStack = [];
+  let redoStack = [];
+  let pan = { x: 60, y: 60 };
+  let zoom = 1;
+  let layoutMap = new Map();
+  let dragNodeId = null;
+  let internalClipboard = null; // { node: clonedSubtree, text: serializedText }
+  let lastPasteHandledAt = 0;
+
+  // DOM refs
+  const canvasWrap = document.getElementById('canvasWrap');
+  const viewport = document.getElementById('viewport');
+  const groupsSvg = document.getElementById('groupsSvg');
+  const edgesSvg = document.getElementById('edgesSvg');
+  const nodesLayer = document.getElementById('nodesLayer');
+  const sidePanel = document.getElementById('sidePanel');
+  const zoomLabel = document.getElementById('zoomLabel');
+  const toastEl = document.getElementById('toast');
+  const groupPicker = document.getElementById('groupPicker');
+  const saveStatusEl = document.getElementById('saveStatus');
+  const recoveryBanner = document.getElementById('recoveryBanner');
+  const recoveryMsg = document.getElementById('recoveryMsg');
+
+  // Export refs
+  const optFormat = document.getElementById('optFormat');
+  const optScope = document.getElementById('optScope');
+  const optIncludeRoot = document.getElementById('optIncludeRoot');
+  const optSkipCollapsed = document.getElementById('optSkipCollapsed');
+  const previewBox = document.getElementById('previewBox');
+  const previewCount = document.getElementById('previewCount');
+
+  function sanitizeTree(node) {
+    return {
+      id: node.id || nextId(),
+      title: String(node.title ?? ''),
+      collapsed: Boolean(node.collapsed),
+      groupColor: (node.groupColor && GROUP_PALETTE[node.groupColor]) ? node.groupColor : '',
+      children: Array.isArray(node.children) ? node.children.map(sanitizeTree) : []
+    };
+  }
+
+  function cloneWithFreshIds(node) {
+    return {
+      id: nextId(),
+      title: String(node.title ?? ''),
+      collapsed: Boolean(node.collapsed),
+      groupColor: (node.groupColor && GROUP_PALETTE[node.groupColor]) ? node.groupColor : '',
+      children: (node.children || []).map(cloneWithFreshIds)
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.tree && parsed.tree.id && Array.isArray(parsed.tree.children)) {
+        return {
+          tree: sanitizeTree(parsed.tree),
+          dirty: Boolean(parsed.dirty),
+          updatedAt: parsed.updatedAt || null
+        };
+      }
+      // Backward compatibility with plain tree format
+      if (parsed && parsed.id && Array.isArray(parsed.children)) {
+        return { tree: sanitizeTree(parsed), dirty: true, updatedAt: null };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function updateSaveStatusUI() {
+    if (!saveStatusEl) return;
+    if (hasUnsavedChanges) {
+      saveStatusEl.textContent = '未保存';
+      saveStatusEl.className = 'save-status unsaved';
+      saveStatusEl.title = '自動保存済みですが、JSONファイルには未保存の変更があります';
+    } else {
+      saveStatusEl.textContent = '保存済み';
+      saveStatusEl.className = 'save-status saved';
+      saveStatusEl.title = '変更は保存されています';
+    }
+  }
+
+  function saveState(markDirty = true) {
+    if (markDirty) hasUnsavedChanges = true;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        tree: root,
+        dirty: hasUnsavedChanges,
+        updatedAt: new Date().toISOString()
+      }));
+    } catch (_) {}
+    updateSaveStatusUI();
+  }
+
+  function formatTimestamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function cloneTree(obj) { return JSON.parse(JSON.stringify(obj)); }
+
+  function pushUndo() {
+    undoStack.push({ tree: cloneTree(root), selectedId });
+    if (undoStack.length > 80) undoStack.shift();
+    redoStack = [];
+    updateUndoButtons();
+  }
+
+  function updateUndoButtons() {
+    document.getElementById('btnUndo').disabled = undoStack.length === 0;
+    document.getElementById('btnRedo').disabled = redoStack.length === 0;
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push({ tree: cloneTree(root), selectedId });
+    const prev = undoStack.pop();
+    root = prev.tree;
+    selectedId = prev.selectedId;
+    editingId = null;
+    saveState();
+    render();
+  }
+
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push({ tree: cloneTree(root), selectedId });
+    const next = redoStack.pop();
+    root = next.tree;
+    selectedId = next.selectedId;
+    editingId = null;
+    saveState();
+    render();
+  }
+
+  function findNode(id, node = root, parent = null) {
+    if (node.id === id) return { node, parent };
+    for (const ch of node.children || []) {
+      const res = findNode(id, ch, node);
+      if (res) return res;
+    }
+    return null;
+  }
+
+  function isDescendant(ancestorId, targetId) {
+    const found = findNode(ancestorId);
+    if (!found) return false;
+    function walk(n) {
+      if (n.id === targetId) return true;
+      return (n.children || []).some(walk);
+    }
+    return walk(found.node);
+  }
+
+  function countDescendants(node) {
+    let c = 0;
+    for (const ch of node.children || []) {
+      c += 1 + countDescendants(ch);
+    }
+    return c;
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  async function writeClipboardText(text) {
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    return ok;
+  }
+
+  // =========================================================================
+  // Layout & Rendering
+  // =========================================================================
+  const H_GAP = 54;
+  const V_GAP = 16;
+
+  function applyTransform() {
+    viewport.style.transform = `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`;
+    zoomLabel.textContent = Math.round(zoom * 100) + '%';
+  }
+
+  function syncGroupPickerUI() {
+    const found = findNode(selectedId);
+    const activeColor = found ? (found.node.groupColor || '') : '';
+    groupPicker.querySelectorAll('.swatch-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.color === activeColor);
+    });
+  }
+
+  function setSelectedGroupColor(colorKey) {
+    const found = findNode(selectedId);
+    if (!found) return;
+    const nextColor = (found.node.groupColor === colorKey) ? '' : colorKey;
+    if (found.node.groupColor === nextColor) return;
+    pushUndo();
+    found.node.groupColor = nextColor;
+    saveState();
+    render();
+  }
+
+  function buildNodeDom(node, depth, branchIdx) {
+    const el = document.createElement('div');
+    el.className = 'node ' + (depth === 0 ? 'level-0' : depth === 1 ? 'level-1' : depth === 2 ? 'level-2' : 'level-deep');
+    if (node.id === selectedId) el.classList.add('selected');
+    el.dataset.id = node.id;
+
+    if (depth >= 1) {
+      el.style.borderLeftColor = BRANCH_COLORS[branchIdx % BRANCH_COLORS.length];
+    }
+
+    if (depth > 0 && editingId !== node.id) {
+      el.draggable = true;
+      el.addEventListener('dragstart', (e) => {
+        dragNodeId = node.id;
+        el.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', node.id);
+      });
+      el.addEventListener('dragend', () => {
+        dragNodeId = null;
+        document.querySelectorAll('.node.dragging, .node.drop-target').forEach(x => {
+          x.classList.remove('dragging', 'drop-target');
+        });
+      });
+    }
+
+    el.addEventListener('dragover', (e) => {
+      if (!dragNodeId || dragNodeId === node.id || isDescendant(dragNodeId, node.id)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      el.classList.add('drop-target');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drop-target'));
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      el.classList.remove('drop-target');
+      if (!dragNodeId || dragNodeId === node.id || isDescendant(dragNodeId, node.id)) return;
+      moveNodeToParent(dragNodeId, node.id);
+    });
+
+    if (editingId === node.id) {
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'node-input';
+      inp.value = node.title;
+      const originalTitle = node.title;
+      const wasDirty = hasUnsavedChanges;
+      inp.addEventListener('compositionstart', () => { isComposing = true; });
+      inp.addEventListener('compositionend', () => { isComposing = false; });
+      inp.addEventListener('input', () => {
+        // Persist in-progress edits live to localStorage so closing mid-edit still recovers text
+        node.title = inp.value;
+        saveState(true);
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (isComposing || e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.stopPropagation();
+          commitInlineEdit(node.id, inp.value, false, originalTitle);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          node.title = originalTitle;
+          hasUnsavedChanges = wasDirty;
+          editingId = null;
+          saveState(false);
+          render();
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          e.stopPropagation();
+          commitInlineEdit(node.id, inp.value, true, originalTitle);
+        }
+      });
+      inp.addEventListener('blur', () => {
+        if (editingId === node.id) {
+          commitInlineEdit(node.id, inp.value, false, originalTitle);
+        }
+      });
+      el.appendChild(inp);
+      requestAnimationFrame(() => { inp.focus(); inp.select(); });
+    } else {
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'node-title';
+      titleDiv.textContent = node.title || '（無題）';
+      el.appendChild(titleDiv);
+    }
+
+    if (node.collapsed && node.children && node.children.length > 0) {
+      const cbtn = document.createElement('button');
+      cbtn.className = 'node-collapse-btn';
+      cbtn.title = '展開 (Space)';
+      cbtn.textContent = '+' + countDescendants(node);
+      cbtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleCollapse(node.id);
+      });
+      el.appendChild(cbtn);
+    } else if (editingId !== node.id) {
+      const abtn = document.createElement('button');
+      abtn.className = 'node-add-btn';
+      abtn.title = '子ノードを追加 (Tab)';
+      abtn.textContent = '+';
+      abtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectedId = node.id;
+        addChildNode();
+      });
+      el.appendChild(abtn);
+    }
+
+    el.addEventListener('mousedown', (e) => { e.stopPropagation(); });
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (editingId && editingId !== node.id) return;
+      selectedId = node.id;
+      renderSelection();
+    });
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      selectedId = node.id;
+      editingId = node.id;
+      render();
+    });
+
+    return el;
+  }
+
+  function computeSubtreeBounds(node) {
+    const info = layoutMap.get(node.id);
+    let minX = info.x;
+    let minY = info.y;
+    let maxX = info.x + info.w;
+    let maxY = info.y + info.h;
+    if (!node.collapsed) {
+      for (const ch of node.children || []) {
+        if (!layoutMap.has(ch.id)) continue;
+        const b = computeSubtreeBounds(ch);
+        minX = Math.min(minX, b.minX);
+        minY = Math.min(minY, b.minY);
+        maxX = Math.max(maxX, b.maxX);
+        maxY = Math.max(maxY, b.maxY);
+      }
+    }
+    return { minX, minY, maxX, maxY };
+  }
+
+  function render() {
+    nodesLayer.innerHTML = '';
+    edgesSvg.innerHTML = '';
+    groupsSvg.innerHTML = '';
+    layoutMap.clear();
+
+    const domById = new Map();
+    function collect(node, parent, depth, branchIdx) {
+      const el = buildNodeDom(node, depth, branchIdx);
+      el.style.left = '0px';
+      el.style.top = '0px';
+      nodesLayer.appendChild(el);
+      domById.set(node.id, el);
+      layoutMap.set(node.id, { node, parent, depth, branchIdx, x: 0, y: 0, w: 0, h: 0, subH: 0 });
+      if (!node.collapsed) {
+        (node.children || []).forEach((ch, idx) => {
+          collect(ch, node, depth + 1, depth === 0 ? idx : branchIdx);
+        });
+      }
+    }
+    collect(root, null, 0, 0);
+
+    for (const [id, info] of layoutMap.entries()) {
+      const el = domById.get(id);
+      info.w = el.offsetWidth;
+      info.h = el.offsetHeight;
+    }
+
+    // Extra vertical cushion when a node has a group color so adjacent groups don't overlap visually
+    function calcHeight(node) {
+      const info = layoutMap.get(node.id);
+      const children = node.collapsed ? [] : (node.children || []);
+      const groupPad = node.groupColor ? 16 : 0;
+      if (!children.length) {
+        info.subH = info.h + groupPad;
+        return info.subH;
+      }
+      let total = 0;
+      children.forEach((ch, idx) => {
+        total += calcHeight(ch);
+        if (idx > 0) total += V_GAP;
+      });
+      info.subH = Math.max(info.h, total) + groupPad;
+      return info.subH;
+    }
+    calcHeight(root);
+
+    function place(node, x, topY) {
+      const info = layoutMap.get(node.id);
+      info.x = x;
+      info.y = topY + (info.subH - info.h) / 2;
+      const children = node.collapsed ? [] : (node.children || []);
+      if (!children.length) return;
+      let totalCh = 0;
+      children.forEach((ch, idx) => {
+        totalCh += layoutMap.get(ch.id).subH + (idx > 0 ? V_GAP : 0);
+      });
+      let curY = topY + (info.subH - totalCh) / 2;
+      const childX = x + info.w + H_GAP;
+      children.forEach((ch) => {
+        const chInfo = layoutMap.get(ch.id);
+        place(ch, childX, curY);
+        curY += chInfo.subH + V_GAP;
+      });
+    }
+    place(root, 0, 0);
+
+    // Draw subtree group boxes (outer depths first so nested groups layer cleanly)
+    const groupedInfos = Array.from(layoutMap.values())
+      .filter(info => info.node.groupColor && GROUP_PALETTE[info.node.groupColor])
+      .sort((a, b) => a.depth - b.depth);
+
+    for (const info of groupedInfos) {
+      const pal = GROUP_PALETTE[info.node.groupColor];
+      const b = computeSubtreeBounds(info.node);
+      const pad = Math.max(8, 14 - info.depth * 2);
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', b.minX - pad);
+      rect.setAttribute('y', b.minY - pad);
+      rect.setAttribute('width', (b.maxX - b.minX) + pad * 2);
+      rect.setAttribute('height', (b.maxY - b.minY) + pad * 2);
+      rect.setAttribute('rx', '12');
+      rect.setAttribute('ry', '12');
+      rect.setAttribute('fill', pal.fill);
+      rect.setAttribute('fill-opacity', '0.62');
+      rect.setAttribute('stroke', pal.stroke);
+      rect.setAttribute('stroke-width', '1.6');
+      rect.setAttribute('stroke-dasharray', '6 3');
+      groupsSvg.appendChild(rect);
+    }
+
+    // Position nodes & draw edges
+    for (const [id, info] of layoutMap.entries()) {
+      const el = domById.get(id);
+      el.style.left = info.x + 'px';
+      el.style.top = info.y + 'px';
+
+      if (info.parent) {
+        const pInfo = layoutMap.get(info.parent.id);
+        const x1 = pInfo.x + pInfo.w;
+        const y1 = pInfo.y + pInfo.h / 2;
+        const x2 = info.x;
+        const y2 = info.y + info.h / 2;
+        const cx = (x1 + x2) / 2;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', BRANCH_COLORS[info.branchIdx % BRANCH_COLORS.length]);
+        path.setAttribute('stroke-width', info.depth === 1 ? '2.4' : '1.7');
+        path.setAttribute('stroke-opacity', info.depth === 1 ? '0.85' : '0.65');
+        edgesSvg.appendChild(path);
+      }
+    }
+
+    applyTransform();
+    updateUndoButtons();
+    syncGroupPickerUI();
+    updateExportPreview();
+  }
+
+  function renderSelection() {
+    document.querySelectorAll('.node.selected').forEach(x => x.classList.remove('selected'));
+    const el = nodesLayer.querySelector(`.node[data-id="${CSS.escape(selectedId)}"]`);
+    if (el) el.classList.add('selected');
+    syncGroupPickerUI();
+    if (optScope.value === 'branch') updateExportPreview();
+  }
+
+  function fitToView() {
+    if (!layoutMap.size) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const info of layoutMap.values()) {
+      minX = Math.min(minX, info.x - 16);
+      minY = Math.min(minY, info.y - 16);
+      maxX = Math.max(maxX, info.x + info.w + 16);
+      maxY = Math.max(maxY, info.y + info.h + 16);
+    }
+    const cw = canvasWrap.clientWidth;
+    const ch = canvasWrap.clientHeight;
+    const pad = 42;
+    const w = Math.max(1, maxX - minX);
+    const h = Math.max(1, maxY - minY);
+    zoom = Math.min(1.15, Math.max(0.35, Math.min((cw - pad * 2) / w, (ch - pad * 2) / h)));
+    pan.x = (cw - w * zoom) / 2 - minX * zoom;
+    pan.y = (ch - h * zoom) / 2 - minY * zoom;
+    applyTransform();
+  }
+
+  // =========================================================================
+  // Node Operations & Node Clipboard (Ctrl/Cmd + C / X / V)
+  // =========================================================================
+  function serializeSubtreeText(node, depth = 0) {
+    const lines = ['　'.repeat(depth) + (node.title || '')];
+    for (const ch of node.children || []) {
+      lines.push(serializeSubtreeText(ch, depth + 1));
+    }
+    return lines.join('\n');
+  }
+
+  async function copySelectedSubtree() {
+    const found = findNode(selectedId);
+    if (!found) return;
+    const text = serializeSubtreeText(found.node);
+    internalClipboard = { node: cloneTree(found.node), text };
+    await writeClipboardText(text);
+    const cnt = 1 + countDescendants(found.node);
+    showToast(`「${found.node.title}」${cnt > 1 ? `（配下含む${cnt}件）` : ''}をコピーしました`);
+  }
+
+  async function cutSelectedSubtree() {
+    const found = findNode(selectedId);
+    if (!found || !found.parent) {
+      showToast('ルートノードは切り取れません');
+      return;
+    }
+    const text = serializeSubtreeText(found.node);
+    internalClipboard = { node: cloneTree(found.node), text };
+    await writeClipboardText(text);
+    const title = found.node.title;
+    pushUndo();
+    const arr = found.parent.children;
+    const idx = arr.findIndex(c => c.id === found.node.id);
+    arr.splice(idx, 1);
+    selectedId = arr.length > 0 ? arr[Math.min(idx, arr.length - 1)].id : found.parent.id;
+    editingId = null;
+    saveState();
+    render();
+    showToast(`「${title}」を切り取りました`);
+  }
+
+  function pasteIntoSelected(externalText = null) {
+    const target = findNode(selectedId)?.node || root;
+    const clipText = (externalText ?? '').trim();
+
+    // If externalText matches our internal copy (or externalText is unavailable), paste full node tree (preserving groupColor etc.)
+    if (internalClipboard && (!clipText || clipText === internalClipboard.text.trim())) {
+      pushUndo();
+      const pasted = cloneWithFreshIds(internalClipboard.node);
+      target.collapsed = false;
+      target.children.push(pasted);
+      selectedId = pasted.id;
+      saveState();
+      render();
+      showToast(`「${pasted.title}」を貼り付けました`);
+      return;
+    }
+
+    // Otherwise parse external text (e.g. from Excel / Notes / Markdown) into nodes
+    if (clipText) {
+      const nodes = parseIndentedText(externalText);
+      if (nodes.length) {
+        pushUndo();
+        target.collapsed = false;
+        target.children.push(...nodes);
+        selectedId = nodes[0].id;
+        saveState();
+        render();
+        showToast(`${nodes.length}件を貼り付けました`);
+      }
+    }
+  }
+
+  async function pasteFromAsyncClipboard() {
+    let text = '';
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        text = await navigator.clipboard.readText();
+      }
+    } catch (_) {}
+    pasteIntoSelected(text || null);
+  }
+
+  function commitInlineEdit(id, newVal, addChildAfter = false, prevTitle = null) {
+    const found = findNode(id);
+    if (!found) { editingId = null; render(); return; }
+    const trimmed = newVal.trim() || '新規ノード';
+    const before = prevTitle !== null ? prevTitle : found.node.title;
+    if (before !== trimmed) {
+      found.node.title = before;
+      pushUndo();
+      found.node.title = trimmed;
+      saveState(true);
+    } else {
+      found.node.title = trimmed;
+    }
+    editingId = null;
+    if (addChildAfter) {
+      selectedId = id;
+      addChildNode();
+    } else {
+      render();
+    }
+  }
+
+  function addChildNode() {
+    const found = findNode(selectedId);
+    if (!found) return;
+    pushUndo();
+    found.node.collapsed = false;
+    const newNode = createNode('新規ノード');
+    found.node.children.push(newNode);
+    selectedId = newNode.id;
+    editingId = newNode.id;
+    saveState();
+    render();
+  }
+
+  function addSiblingNode() {
+    const found = findNode(selectedId);
+    if (!found) return;
+    if (!found.parent) {
+      addChildNode();
+      return;
+    }
+    pushUndo();
+    const idx = found.parent.children.findIndex(c => c.id === found.node.id);
+    const newNode = createNode('新規ノード');
+    found.parent.children.splice(idx + 1, 0, newNode);
+    selectedId = newNode.id;
+    editingId = newNode.id;
+    saveState();
+    render();
+  }
+
+  function deleteSelectedNode() {
+    const found = findNode(selectedId);
+    if (!found || !found.parent) {
+      showToast('ルートノードは削除できません');
+      return;
+    }
+    pushUndo();
+    const arr = found.parent.children;
+    const idx = arr.findIndex(c => c.id === found.node.id);
+    arr.splice(idx, 1);
+    selectedId = arr.length > 0 ? arr[Math.min(idx, arr.length - 1)].id : found.parent.id;
+    editingId = null;
+    saveState();
+    render();
+  }
+
+  function reorderSelected(delta) {
+    const found = findNode(selectedId);
+    if (!found || !found.parent) return;
+    const arr = found.parent.children;
+    const idx = arr.findIndex(c => c.id === found.node.id);
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= arr.length) return;
+    pushUndo();
+    const [item] = arr.splice(idx, 1);
+    arr.splice(nextIdx, 0, item);
+    saveState();
+    render();
+  }
+
+  function moveNodeToParent(nodeId, newParentId) {
+    const src = findNode(nodeId);
+    const dst = findNode(newParentId);
+    if (!src || !src.parent || !dst || src.parent.id === newParentId) return;
+    pushUndo();
+    const idx = src.parent.children.findIndex(c => c.id === nodeId);
+    const [moved] = src.parent.children.splice(idx, 1);
+    dst.node.collapsed = false;
+    dst.node.children.push(moved);
+    selectedId = moved.id;
+    saveState();
+    render();
+    showToast(`「${moved.title}」を「${dst.node.title}」配下へ移動しました`);
+  }
+
+  function toggleCollapse(id = selectedId) {
+    const found = findNode(id);
+    if (!found || !found.node.children || !found.node.children.length) return;
+    found.node.collapsed = !found.node.collapsed;
+    saveState();
+    render();
+  }
+
+  function navigate(dir) {
+    const info = layoutMap.get(selectedId);
+    if (!info) return;
+    const { node, parent } = info;
+    if (dir === 'left' && parent) {
+      selectedId = parent.id;
+      renderSelection();
+    } else if (dir === 'right') {
+      if (node.collapsed && node.children.length) {
+        node.collapsed = false;
+        selectedId = node.children[0].id;
+        saveState();
+        render();
+      } else if (node.children && node.children.length) {
+        selectedId = node.children[0].id;
+        renderSelection();
+      }
+    } else if ((dir === 'up' || dir === 'down') && parent) {
+      const idx = parent.children.findIndex(c => c.id === node.id);
+      const next = parent.children[idx + (dir === 'up' ? -1 : 1)];
+      if (next) {
+        selectedId = next.id;
+        renderSelection();
+      }
+    }
+  }
+
+  // =========================================================================
+  // Export / Copy Panel
+  // =========================================================================
+  function buildOutputLines() {
+    const scope = optScope.value;
+    const format = optFormat.value;
+    const includeRoot = optIncludeRoot.checked;
+    const skipCollapsed = optSkipCollapsed.checked;
+
+    const startNode = (scope === 'branch') ? (findNode(selectedId)?.node || root) : root;
+    const lines = [];
+
+    function walk(node, ancestors) {
+      const isRoot = (node.id === root.id);
+      const children = (skipCollapsed && node.collapsed) ? [] : (node.children || []);
+      const isLeaf = children.length === 0;
+
+      let include = true;
+      if (isRoot && !includeRoot) include = false;
+      if ((format === 'leafOnly' || format === 'leafWithParent') && !isLeaf) include = false;
+
+      if (include) {
+        const relAncestors = includeRoot ? ancestors : ancestors.filter(a => a.id !== root.id);
+        const depth = relAncestors.length;
+        const title = node.title || '';
+
+        if (format === 'indent') {
+          lines.push('　'.repeat(depth) + title);
+        } else if (format === 'tree') {
+          lines.push(depth === 0 ? title : ('　'.repeat(depth - 1) + '└ ' + title));
+        } else if (format === 'tabCols') {
+          lines.push('\t'.repeat(depth) + title);
+        } else if (format === 'path') {
+          lines.push([...relAncestors.map(a => a.title), title].join(' / '));
+        } else if (format === 'leafOnly') {
+          lines.push(title);
+        } else if (format === 'leafWithParent') {
+          const parentTitle = relAncestors.length ? relAncestors[relAncestors.length - 1].title : '';
+          lines.push(parentTitle ? `[${parentTitle}] ${title}` : title);
+        } else if (format === 'markdown') {
+          lines.push('  '.repeat(depth) + '- ' + title);
+        }
+      }
+
+      for (const ch of children) {
+        walk(ch, [...ancestors, node]);
+      }
+    }
+
+    walk(startNode, []);
+    return lines;
+  }
+
+  function updateExportPreview() {
+    const lines = buildOutputLines();
+    previewCount.textContent = lines.length;
+    previewBox.value = lines.join('\n');
+  }
+
+  async function copyExportToClipboard() {
+    const lines = buildOutputLines();
+    if (!lines.length) {
+      showToast('コピー対象の項目がありません');
+      return;
+    }
+    const ok = await writeClipboardText(lines.join('\n'));
+    showToast(ok ? `${lines.length}行をコピーしました` : 'コピーに失敗しました');
+  }
+
+  // =========================================================================
+  // Indented Text Import
+  // =========================================================================
+  function parseIndentedText(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+    const items = [];
+    for (const raw of lines) {
+      let level = 0;
+      let rest = raw;
+      const m = rest.match(/^([ \t　]+)/);
+      if (m) {
+        for (const ch of m[1]) {
+          level += (ch === '\t' || ch === '　') ? 1 : 0.5;
+        }
+        level = Math.floor(level);
+        rest = rest.slice(m[1].length);
+      }
+      rest = rest.replace(/^[-*・└├│\s]+/, '').trim();
+      if (!rest) continue;
+      items.push({ level, node: createNode(rest) });
+    }
+
+    const roots = [];
+    const stack = [];
+    for (const it of items) {
+      while (stack.length && stack[stack.length - 1].level >= it.level) {
+        stack.pop();
+      }
+      if (!stack.length) {
+        roots.push(it.node);
+      } else {
+        stack[stack.length - 1].node.children.push(it.node);
+      }
+      stack.push(it);
+    }
+    return roots;
+  }
+
+  // =========================================================================
+  // Pan & Zoom
+  // =========================================================================
+  let isPanning = false;
+  let panStart = { x: 0, y: 0 };
+
+  canvasWrap.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    isPanning = true;
+    canvasWrap.classList.add('panning');
+    panStart = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isPanning) return;
+    pan.x = e.clientX - panStart.x;
+    pan.y = e.clientY - panStart.y;
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => {
+    if (isPanning) {
+      isPanning = false;
+      canvasWrap.classList.remove('panning');
+    }
+  });
+
+  canvasWrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      const rect = canvasWrap.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const oldZoom = zoom;
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      zoom = Math.min(2.0, Math.max(0.3, zoom * factor));
+      pan.x = mx - (mx - pan.x) * (zoom / oldZoom);
+      pan.y = my - (my - pan.y) * (zoom / oldZoom);
+    } else {
+      pan.x -= e.deltaX;
+      pan.y -= e.deltaY;
+    }
+    applyTransform();
+  }, { passive: false });
+
+  // =========================================================================
+  // Native Paste Event + Keyboard Shortcuts (Ctrl & Cmd, IME-Safe)
+  // =========================================================================
+  function isInEditableField() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag === 'INPUT' || tag === 'SELECT') return true;
+    if (tag === 'TEXTAREA' && !el.readOnly) return true;
+    return false;
+  }
+
+  window.addEventListener('paste', (e) => {
+    if (isInEditableField() || editingId) return;
+    if (Date.now() - lastPasteHandledAt < 120) return;
+    lastPasteHandledAt = Date.now();
+    e.preventDefault();
+    const clipText = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    pasteIntoSelected(clipText);
+  });
+
+  const isMac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+
+  window.addEventListener('keydown', (e) => {
+    if (isComposing || e.isComposing || e.keyCode === 229) return;
+    if (isInEditableField() || editingId) return;
+
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+
+    if (mod) {
+      if (key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      if (key === 'y') {
+        e.preventDefault();
+        redo();
+        return;
+      }
+      if (key === 'c') {
+        // If user highlighted text inside previewBox, let browser copy that selection naturally
+        const sel = window.getSelection()?.toString();
+        if (sel && document.activeElement === previewBox) return;
+        e.preventDefault();
+        copySelectedSubtree();
+        return;
+      }
+      if (key === 'x') {
+        e.preventDefault();
+        cutSelectedSubtree();
+        return;
+      }
+      if (key === 'v') {
+        // On Mac, Ctrl+V does not fire the browser paste event, so handle it directly.
+        // On Windows/Mac Cmd+V, the native 'paste' event above handles both internal & external text cleanly.
+        if (isMac && e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          lastPasteHandledAt = Date.now();
+          pasteFromAsyncClipboard();
+        }
+        return;
+      }
+    }
+
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      addChildNode();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      addSiblingNode();
+    } else if (e.key === 'F2' || (!e.altKey && !mod && key === 'e')) {
+      e.preventDefault();
+      editingId = selectedId;
+      render();
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      deleteSelectedNode();
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      toggleCollapse();
+    } else if (e.altKey && e.key === 'ArrowUp') {
+      e.preventDefault();
+      reorderSelected(-1);
+    } else if (e.altKey && e.key === 'ArrowDown') {
+      e.preventDefault();
+      reorderSelected(1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      navigate('up');
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      navigate('down');
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      navigate('left');
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      navigate('right');
+    }
+  });
+
+  // =========================================================================
+  // UI Bindings
+  // =========================================================================
+  document.getElementById('btnAddChild').addEventListener('click', addChildNode);
+  document.getElementById('btnAddSibling').addEventListener('click', addSiblingNode);
+  document.getElementById('btnDelete').addEventListener('click', deleteSelectedNode);
+  document.getElementById('btnMoveUp').addEventListener('click', () => reorderSelected(-1));
+  document.getElementById('btnMoveDown').addEventListener('click', () => reorderSelected(1));
+  document.getElementById('btnUndo').addEventListener('click', undo);
+  document.getElementById('btnRedo').addEventListener('click', redo);
+
+  groupPicker.querySelectorAll('.swatch-btn').forEach(btn => {
+    btn.addEventListener('click', () => setSelectedGroupColor(btn.dataset.color));
+  });
+
+  document.getElementById('btnZoomIn').addEventListener('click', () => { zoom = Math.min(2, zoom + 0.1); applyTransform(); });
+  document.getElementById('btnZoomOut').addEventListener('click', () => { zoom = Math.max(0.3, zoom - 0.1); applyTransform(); });
+  document.getElementById('btnFit').addEventListener('click', fitToView);
+
+  document.getElementById('btnQuickCopy').addEventListener('click', copyExportToClipboard);
+  document.getElementById('btnCopyPanel').addEventListener('click', copyExportToClipboard);
+  document.getElementById('btnTogglePanel').addEventListener('click', () => {
+    sidePanel.classList.toggle('hidden');
+  });
+
+  [optFormat, optScope, optIncludeRoot, optSkipCollapsed].forEach(el => {
+    el.addEventListener('change', updateExportPreview);
+  });
+
+  function downloadJsonBackup() {
+    const blob = new Blob([JSON.stringify(root, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = (root.title || 'mindmap').replace(/[\\/:*?"<>|]/g, '_');
+    a.href = url;
+    a.download = `${safeName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    hasUnsavedChanges = false;
+    saveState(false);
+    recoveryBanner.classList.remove('show');
+    showToast('JSONファイルを保存しました');
+  }
+
+  document.getElementById('btnSaveJson').addEventListener('click', downloadJsonBackup);
+  document.getElementById('btnBannerSave').addEventListener('click', downloadJsonBackup);
+  document.getElementById('btnBannerClose').addEventListener('click', () => {
+    recoveryBanner.classList.remove('show');
+  });
+
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('btnLoadJson').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        if (!parsed || !parsed.id || !Array.isArray(parsed.children)) throw new Error('Invalid');
+        pushUndo();
+        root = sanitizeTree(parsed);
+        selectedId = root.id;
+        editingId = null;
+        hasUnsavedChanges = false;
+        saveState(false);
+        recoveryBanner.classList.remove('show');
+        render();
+        fitToView();
+        showToast(`「${file.name}」を読み込みました`);
+      } catch (_) {
+        showToast('JSONファイルの形式が正しくありません');
+      }
+    };
+    reader.readAsText(file);
+    fileInput.value = '';
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    if (!confirm('現在のマインドマップを初期状態に戻しますか？')) return;
+    pushUndo();
+    root = createSampleTree();
+    selectedId = root.id;
+    editingId = null;
+    hasUnsavedChanges = false;
+    saveState(false);
+    recoveryBanner.classList.remove('show');
+    render();
+    fitToView();
+    showToast('初期状態に戻しました');
+  });
+
+  // Warn before accidentally closing tab/window with unsaved edits
+  window.addEventListener('beforeunload', (e) => {
+    if (hasUnsavedChanges) {
+      saveState(true);
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  const importModal = document.getElementById('importModal');
+  const importTextarea = document.getElementById('importTextarea');
+  document.getElementById('btnImportText').addEventListener('click', () => {
+    importTextarea.value = '';
+    importModal.classList.add('open');
+    setTimeout(() => importTextarea.focus(), 50);
+  });
+  const closeImport = () => importModal.classList.remove('open');
+  document.getElementById('btnCloseImport').addEventListener('click', closeImport);
+  document.getElementById('btnCancelImport').addEventListener('click', closeImport);
+  document.getElementById('btnExecImport').addEventListener('click', () => {
+    const nodes = parseIndentedText(importTextarea.value);
+    if (!nodes.length) {
+      showToast('取り込めるテキストがありません');
+      return;
+    }
+    pushUndo();
+    if (document.getElementById('optImportReplace').checked) {
+      root.children = nodes;
+      selectedId = root.id;
+    } else {
+      const target = findNode(selectedId)?.node || root;
+      target.collapsed = false;
+      target.children.push(...nodes);
+    }
+    saveState();
+    closeImport();
+    render();
+    fitToView();
+    showToast(`${nodes.length}件のブランチを取り込みました`);
+  });
+
+  updateSaveStatusUI();
+  if (restoredFromUnsaved) {
+    const ts = formatTimestamp(restoredUpdatedAt);
+    recoveryMsg.textContent = `⚠️ 前回未保存のまま終了したデータを自動復元しました${ts ? `（最終更新: ${ts}）` : ''}。作業後は忘れずに「保存」ボタンからJSONファイルへ保存してください。`;
+    recoveryBanner.classList.add('show');
+  }
+
+  render();
+  fitToView();
+})();
+</script>
+</body>
+</html>
